@@ -1,0 +1,47 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install server dependencies
+        run: cd server && npm install
+
+      - name: Install client dependencies
+        run: cd client && npm install
+
+      - name: Build client
+        run: cd client && npm run build
+
+      - name: Build Docker images
+        run: |
+          docker build -t voting-client ./client
+          docker build -t voting-server ./server
+
+      - name: Start services
+        run: |
+          docker compose up -d
+          sleep 15
+
+      - name: Health check - Client
+        run: curl --fail http://localhost:3000 || exit 1
+
+      - name: Health check - Server API
+        run: curl --fail http://localhost:5000/api/health || exit 1
+
+      - name: Stop services
+        if: always()
+        run: docker compose down
